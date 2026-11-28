@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>EV Fleet Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-theme="light">
+
+<!-- NOTIFICATION TOAST -->
+<div class="notif" id="notif">
+  <span id="notif-icon">⚡</span>
+  <span id="notif-msg">Real-time data connected</span>
+</div>
+
+<div class="layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <svg viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="8" fill="#00c48c" opacity=".12"/>
+        <path d="M8 20L13 10L16 15L19 12L24 20H8Z" fill="#00c48c" stroke="#00c48c" stroke-width=".5" stroke-linejoin="round"/>
+        <circle cx="11" cy="23" r="2.5" fill="#00c48c"/>
+        <circle cx="21" cy="23" r="2.5" fill="#00c48c"/>
+      </svg>
+      <span>EV<em>Fleet</em></span>
+    </div>
+    <nav class="nav-group">
+      <div class="nav-label">Main</div>
+      <a class="nav-item active" onclick="showSection('home')" href="#">
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M2 7.5L9 2l7 5.5V16a1 1 0 01-1 1H3a1 1 0 01-1-1V7.5z"/>
+          <path d="M7 17V10h4v7"/>
+        </svg>
+        Home
+      </a>
+      <a class="nav-item" onclick="showSection('battery')" href="#">
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+          <rect x="1" y="5" width="14" height="8" rx="1.5"/><path d="M15 8v2"/><path d="M4 9h6"/>
+        </svg>
+        Battery Analysis
+      </a>
+      <a class="nav-item" onclick="showSection('maps')" href="#">
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="9" cy="7" r="3"/><path d="M9 17C9 17 3 12 3 7a6 6 0 0112 0c0 5-6 10-6 10z"/>
+        </svg>
+        Maps & Tracking
+      </a>
+      <a class="nav-item" onclick="showSection('driver')" href="#">
+        <svg class="nav-icon" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="9" cy="5" r="3"/><path d="M2 16c0-3.3 3.1-6 7-6s7 2.7 7 6"/>
+        </svg>
+        Driver Analysis
+      </a>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="conn-badge">
+        <span class="conn-dot" id="conn-dot"></span>
+        <span id="conn-label" style="font-size:12px;font-weight:500;color:var(--text2)">MQTT Connected</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- TOP NAV -->
+  <header class="topnav">
+    <div class="vehicle-select-wrap">
+      <select class="vehicle-select" id="vehicle-select" onchange="switchVehicle(this.value)">
+        <option value="0">🚗 Tata Nexon EV — KA 01 EV 2341</option>
+        <option value="1">⚡ Ather 450X — KA 03 EV 5872</option>
+        <option value="2">🔋 MG ZS EV — KA 05 EV 9013</option>
+      </select>
+      <svg class="select-arrow" width="10" height="10" viewBox="0 0 10 10"><path d="M2 3l3 4 3-4" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+    </div>
+    <div class="nav-spacer"></div>
+    <button class="sos-btn" id="sos-btn" onclick="triggerSOS()">
+      <svg class="sos-icon" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="7" cy="7" r="5.5"/><path d="M7 4v3.5"/><circle cx="7" cy="10.5" r=".5" fill="currentColor"/>
+      </svg>
+      SOS
+    </button>
+    <button class="theme-btn" id="theme-btn" onclick="toggleTheme()" title="Toggle dark mode">
+      <svg id="theme-icon" width="16" height="16" viewBox="0 0 16 16" fill="none">
+        <circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M8 1v1M8 14v1M1 8h1M14 8h1M3.2 3.2l.7.7M12.1 12.1l.7.7M12.1 3.2l-.7.7M3.2 12.1l-.7.7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <button class="profile-btn" title="Profile">AK</button>
+    <div class="last-updated-bar">
+      <span class="lu-dot"></span>
+      <span>Updated <span id="topnav-updated">—</span></span>
+    </div>
+  </header>
+  <!-- GEOFENCE ALERT BAR (full width, below topnav) -->
+  <div class="geo-alert-bar" id="geo-alert-bar" style="grid-column:2">
+    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="7" cy="7" r="5.5"/><path d="M7 4.5v2.8"/><circle cx="7" cy="9.5" r=".5" fill="currentColor"/></svg>
+    <span id="geo-alert-msg">Vehicle approaching geofence boundary</span>
+    <span id="geo-alert-dist" style="font-family:var(--mono);margin-left:auto">0.8 km to boundary</span>
+  </div>
+
+  <!-- MAIN CONTENT -->
+  <main class="main">
+
+    <!-- ========== HOME ========== -->
+    <section class="section active" id="sec-home">
+      <!-- Welcome Hero -->
+      <div class="welcome-hero">
+        <div class="hero-text">
+          <h1>Welcome to <em>EV Fleet</em><br>Monitoring System</h1>
+          <p>Real-time telemetry, GPS tracking, battery analytics, and driver performance — all in one place.</p>
+          <div class="hero-stats">
+            <div class="hero-stat"><div class="val" style="color:var(--accent)" id="hero-total">—</div><div class="lab">Vehicles</div></div>
+            <div class="hero-stat"><div class="val" style="color:var(--accent2)" id="hero-online">—</div><div class="lab">Online</div></div>
+            <div class="hero-stat"><div class="val" style="color:var(--warn)" id="hero-charging">—</div><div class="lab">Charging</div></div>
+            <div class="hero-stat"><div class="val" style="color:var(--text)" id="hero-soc">—</div><div class="lab">Avg SoC</div></div>
+          </div>
+        </div>
+        <div class="hero-visual">
+          <svg class="ev-svg" id="hero-ev" viewBox="0 0 220 100" fill="none">
+            <!-- EV Car SVG -->
+            <rect x="20" y="42" width="180" height="40" rx="8" fill="#00c48c" opacity=".12"/>
+            <path d="M32 62Q34 40 60 38H160Q186 38 190 62Z" fill="#00c48c" opacity=".2"/>
+            <rect x="18" y="58" width="184" height="28" rx="9" fill="var(--text)" opacity=".08"/>
+            <rect x="22" y="56" width="176" height="26" rx="8" fill="var(--surface3)"/>
+            <path d="M38 56Q42 38 65 36H155Q178 38 182 56Z" fill="var(--surface2)" stroke="var(--border)" stroke-width=".8"/>
+            <rect x="50" y="40" width="44" height="16" rx="4" fill="var(--accent2)" opacity=".25"/>
+            <rect x="126" y="40" width="44" height="16" rx="4" fill="var(--accent2)" opacity=".25"/>
+            <circle cx="58" cy="85" r="11" fill="var(--surface3)" stroke="var(--border2)" stroke-width="1.5"/>
+            <circle cx="58" cy="85" r="5" fill="var(--text)" opacity=".15"/>
+            <circle cx="162" cy="85" r="11" fill="var(--surface3)" stroke="var(--border2)" stroke-width="1.5"/>
+            <circle cx="162" cy="85" r="5" fill="var(--text)" opacity=".15"/>
+            <rect x="85" y="70" width="50" height="6" rx="2" fill="var(--accent)" opacity=".35"/>
+            <rect x="195" y="62" width="8" height="6" rx="2" fill="var(--warn)" opacity=".8"/>
+            <rect x="17" y="62" width="8" height="6" rx="2" fill="var(--warn)" opacity=".5"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Battery Voltage</span><span class="card-badge" id="v-badge" style="background:var(--surface3);color:var(--text3)">Waiting</span></div>
+          <div><span class="card-value" id="kpi-voltage">—</span><span class="card-unit">V</span></div>
+          <div class="card-sub">Nominal: 350–420 V</div>
+          <div class="gauge-wrap"><div class="gauge-bar"><div class="gauge-fill gauge-fill-green" id="volt-bar" style="width:0%"></div></div><div class="gauge-labels"><span>200V</span><span>420V</span></div></div>
+          <div class="sparkline-wrap"><canvas class="sparkline" id="spark-voltage"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Battery Current</span><span class="card-badge" style="background:var(--surface3);color:var(--text3)">Waiting</span></div>
+          <div><span class="card-value" id="kpi-current">—</span><span class="card-unit">A</span></div>
+          <div class="card-sub">Max: 200 A</div>
+          <div class="current-flow">
+            <span class="flow-label">–</span>
+            <div class="flow-track"><div class="flow-particle" style="animation-play-state:paused;opacity:.3"></div></div>
+            <span class="flow-label">+</span>
+          </div>
+          <div class="gauge-wrap"><div class="gauge-bar"><div class="gauge-fill gauge-fill-blue" id="curr-bar" style="width:0%"></div></div><div class="gauge-labels"><span>0A</span><span>200A</span></div></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Battery Health</span><span class="card-badge" id="health-badge" style="background:var(--surface3);color:var(--text3)">Waiting</span></div>
+          <div><span class="card-value" id="kpi-soc">—</span><span class="card-unit">%</span></div>
+          <div class="card-sub" id="health-sub">Awaiting microcontroller data</div>
+          <div class="gauge-wrap"><div class="gauge-bar"><div class="gauge-fill gauge-fill-green" id="soc-bar" style="width:0%"></div></div><div class="gauge-labels"><span>0%</span><span>100%</span></div></div>
+          <div class="health-row">
+            <div class="health-chip"><span class="chip-val" id="chip-soh" style="color:var(--text3)">—</span>SoH</div>
+            <div class="health-chip"><span class="chip-val" id="chip-cycles" style="color:var(--text3)">—</span>Cycles</div>
+            <div class="health-chip"><span class="chip-val" id="chip-temp" style="color:var(--text3)">—</span>Temp</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Map Preview + Vehicle Panel -->
+      <div class="cards-grid-2">
+        <div class="map-card" style="margin-bottom:0">
+          <div class="map-header">
+            <div>
+              <div class="card-title">Live Location</div>
+              <div style="font-size:13px;color:var(--text2);margin-top:3px" id="gps-addr">Chanakya University, Devanahalli</div>
+            </div>
+            <span class="card-badge badge-ok">Geofence OK</span>
+          </div>
+          <div class="map-container" id="map-mini">
+            <svg class="map-bg" id="map-svg" viewBox="0 0 520 280" fill="none">
+              <!-- Road grid -->
+              <rect width="520" height="280" fill="var(--surface2)"/>
+              <line x1="0" y1="140" x2="520" y2="140" stroke="var(--border2)" stroke-width="12" opacity=".5"/>
+              <line x1="260" y1="0" x2="260" y2="280" stroke="var(--border2)" stroke-width="12" opacity=".5"/>
+              <line x1="0" y1="80" x2="520" y2="80" stroke="var(--border2)" stroke-width="6" opacity=".3"/>
+              <line x1="0" y1="200" x2="520" y2="200" stroke="var(--border2)" stroke-width="6" opacity=".3"/>
+              <line x1="140" y1="0" x2="140" y2="280" stroke="var(--border2)" stroke-width="6" opacity=".3"/>
+              <line x1="380" y1="0" x2="380" y2="280" stroke="var(--border2)" stroke-width="6" opacity=".3"/>
+              <!-- Blocks -->
+              <rect x="20" y="20" width="100" height="45" rx="4" fill="var(--surface3)" opacity=".7"/>
+              <rect x="20" y="100" width="100" height="25" rx="4" fill="var(--surface3)" opacity=".5"/>
+              <rect x="160" y="20" width="80" height="45" rx="4" fill="var(--surface3)" opacity=".7"/>
+              <rect x="160" y="100" width="80" height="25" rx="4" fill="var(--surface3)" opacity=".5"/>
+              <rect x="280" y="20" width="80" height="45" rx="4" fill="var(--surface3)" opacity=".7"/>
+              <rect x="400" y="20" width="100" height="45" rx="4" fill="var(--surface3)" opacity=".7"/>
+              <rect x="20" y="160" width="100" height="45" rx="4" fill="var(--surface3)" opacity=".5"/>
+              <rect x="160" y="160" width="80" height="45" rx="4" fill="var(--surface3)" opacity=".5"/>
+              <rect x="280" y="160" width="80" height="45" rx="4" fill="var(--surface3)" opacity=".7"/>
+              <rect x="400" y="160" width="100" height="45" rx="4" fill="var(--surface3)" opacity=".5"/>
+              <!-- Geofence circle -->
+              <circle id="geofence-circle" cx="260" cy="140" r="90" stroke="#00c48c" stroke-width="1.5" stroke-dasharray="6 4" fill="#00c48c" fill-opacity=".05"/>
+              <!-- Charging stations -->
+              <g id="cs-markers">
+                <circle cx="180" cy="90" r="7" fill="#0084ff" opacity=".9"/>
+                <text x="180" y="94" text-anchor="middle" fill="white" font-size="8" font-weight="600">⚡</text>
+                <circle cx="380" cy="180" r="7" fill="#0084ff" opacity=".9"/>
+                <text x="380" y="184" text-anchor="middle" fill="white" font-size="8" font-weight="600">⚡</text>
+                <circle cx="320" cy="70" r="7" fill="#ff7b54" opacity=".9"/>
+                <text x="320" y="74" text-anchor="middle" fill="white" font-size="8" font-weight="600">⚡</text>
+              </g>
+              <!-- Vehicle marker -->
+              <g id="veh-marker">
+                <circle cx="260" cy="140" r="14" fill="#00c48c" opacity=".2"/>
+                <circle cx="260" cy="140" r="9" fill="#00c48c"/>
+                <circle cx="260" cy="140" r="4" fill="white"/>
+                <!-- Pulsing ring -->
+                <circle cx="260" cy="140" r="14" stroke="#00c48c" stroke-width="2" opacity=".5">
+                  <animate attributeName="r" values="14;24;14" dur="2s" repeatCount="indefinite"/>
+                  <animate attributeName="opacity" values=".5;0;.5" dur="2s" repeatCount="indefinite"/>
+                </circle>
+              </g>
+            </svg>
+            <div class="map-controls">
+              <button class="map-btn">+</button>
+              <button class="map-btn">−</button>
+            </div>
+            <div class="map-pill-row">
+              <div class="map-pill"><span class="dot" style="background:var(--accent)"></span>Vehicle</div>
+              <div class="map-pill"><span class="dot" style="background:var(--accent2)"></span>Chargers</div>
+              <div class="map-pill"><span class="dot" style="background:var(--accent);opacity:.5"></span>Geofence</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Vehicle Panel -->
+        <div class="vehicle-panel">
+          <div class="veh-img-wrap">
+            <svg id="veh-vis" width="200" height="100" viewBox="0 0 200 100" fill="none">
+              <rect x="10" y="35" width="180" height="38" rx="8" fill="var(--accent)" opacity=".1"/>
+              <path d="M22 58Q26 38 50 36H150Q174 40 178 58Z" fill="var(--accent)" opacity=".15"/>
+              <rect x="18" y="52" width="164" height="28" rx="9" fill="var(--surface3)"/>
+              <path d="M34 52Q38 35 58 33H142Q162 36 166 52Z" fill="var(--surface2)" stroke="var(--border)" stroke-width=".8"/>
+              <rect x="48" y="37" width="40" height="14" rx="3" fill="var(--accent2)" opacity=".3"/>
+              <rect x="112" y="37" width="40" height="14" rx="3" fill="var(--accent2)" opacity=".3"/>
+              <circle cx="50" cy="80" r="10" fill="var(--surface3)" stroke="var(--border2)" stroke-width="1.5"/>
+              <circle cx="50" cy="80" r="4" fill="var(--text)" opacity=".15"/>
+              <circle cx="150" cy="80" r="10" fill="var(--surface3)" stroke="var(--border2)" stroke-width="1.5"/>
+              <circle cx="150" cy="80" r="4" fill="var(--text)" opacity=".15"/>
+              <rect x="180" y="56" width="8" height="6" rx="2" fill="#ffb347" opacity=".9"/>
+              <rect x="12" y="56" width="8" height="6" rx="2" fill="#ffb347" opacity=".6"/>
+              <rect x="75" y="65" width="50" height="5" rx="2" fill="var(--accent)" opacity=".3"/>
+            </svg>
+          </div>
+          <div class="veh-name" id="veh-name">Tata Nexon EV</div>
+          <div class="veh-plate" id="veh-plate">KA 01 EV 2341</div>
+          <div class="veh-row"><span>Status</span><strong style="color:var(--text3)">● Awaiting</strong></div>
+          <div class="veh-row"><span>Odometer</span><strong id="veh-odo">— km</strong></div>
+          <div class="veh-row"><span>Speed</span><strong id="veh-speed">— km/h</strong></div>
+          <div class="veh-row"><span>Range Left</span><strong id="veh-range">— km</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== BATTERY ========== -->
+    <section class="section" id="sec-battery">
+      <div class="sec-title">Battery Analysis</div>
+      <div class="cards-grid" style="margin-bottom:20px">
+        <div class="card">
+          <div class="card-header"><span class="card-title">State of Charge</span><span class="card-badge" style="background:var(--surface3);color:var(--text3)">—</span></div>
+          <div><span class="card-value" id="b-soc">—</span><span class="card-unit">%</span></div>
+          <div class="gauge-wrap"><div class="gauge-bar" style="height:12px"><div class="gauge-fill gauge-fill-green" style="width:0%"></div></div></div>
+          <div class="health-row">
+            <div class="health-chip"><span class="chip-val" style="color:var(--text3)">—</span>SoH</div>
+            <div class="health-chip"><span class="chip-val" style="color:var(--text3)">—</span>Pack V</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Voltage History</span></div>
+          <div class="chart-wrap"><canvas id="chart-volt-history"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Current History</span></div>
+          <div class="chart-wrap"><canvas id="chart-curr-history"></canvas></div>
+        </div>
+      </div>
+      <div class="cards-grid-2">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Cell Temperature</span><span class="card-badge" style="background:var(--surface3);color:var(--text3)">—</span></div>
+          <div class="chart-wrap"><canvas id="chart-temp"></canvas></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Usage Insights</span></div>
+          <div style="display:flex;flex-direction:column;gap:12px;margin-top:8px">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Discharge Efficiency</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-green" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Regen Braking Capture</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-blue" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Thermal Efficiency</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-blue" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Cell Balance Variance</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-green" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== MAPS ========== -->
+    <section class="section" id="sec-maps">
+      <div class="sec-title">Maps & Live Tracking</div>
+
+      <!-- GPS Status Panel (read-only — data comes from ESP32 via MQTT) -->
+      <div class="gps-input-panel">
+        <div style="font-size:13px;font-weight:600;color:var(--text);margin-bottom:14px;display:flex;align-items:center;justify-content:space-between">
+          <span style="display:flex;align-items:center;gap:8px">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="var(--accent)" stroke-width="1.5"><circle cx="7" cy="5.5" r="2.5"/><path d="M7 14C7 14 2 9.5 2 5.5a5 5 0 0110 0C12 9.5 7 14 7 14z"/></svg>
+            Live GPS — ESP32 Module Feed
+          </span>
+          <span style="font-size:11px;font-weight:400;color:var(--text3);background:var(--surface2);padding:3px 10px;border-radius:20px;border:1px solid var(--border)">Read-only · Updated by device</span>
+        </div>
+        <div class="gps-panel-row">
+          <div class="gps-field">
+            <label>Latitude</label>
+            <div class="gps-readonly-val" id="disp-lat-box">13.19860</div>
+          </div>
+          <div class="gps-field">
+            <label>Longitude</label>
+            <div class="gps-readonly-val" id="disp-lng-box">77.70660</div>
+          </div>
+          <div class="gps-field">
+            <label>Distance from HQ</label>
+            <div class="gps-readonly-val" id="disp-dist-box">0.00 km</div>
+          </div>
+          <div class="gps-field">
+            <label>Geofence Radius</label>
+            <div class="gps-readonly-val" id="disp-radius-box">10.0 km</div>
+          </div>
+          <div class="gps-field">
+            <label>Status</label>
+            <div class="gps-readonly-val" id="disp-status" style="color:var(--accent)">Inside geofence</div>
+          </div>
+        </div>
+        <!-- DEV/TEST: simulate GPS movement (hidden in production) -->
+        <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <span style="font-size:11px;color:var(--text3);letter-spacing:.5px;text-transform:uppercase">Dev / Test</span>
+          <input type="number" id="gps-lat" placeholder="Lat" step="0.0001" value="13.1986" style="font-family:var(--mono);font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);width:130px;outline:none"/>
+          <input type="number" id="gps-lng" placeholder="Lng" step="0.0001" value="77.7066" style="font-family:var(--mono);font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);width:130px;outline:none"/>
+          <input type="number" id="gps-radius" placeholder="Radius km" step="0.5" value="10" min="0.5" max="100" style="font-family:var(--mono);font-size:12px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);color:var(--text);width:110px;outline:none"/>
+          <button onclick="updateGPSLocation()" style="padding:7px 16px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface2);color:var(--text2);font-family:var(--font);font-size:12px;cursor:pointer">Push Coords</button>
+          <button onclick="startGPSSimulation()" id="sim-btn" style="padding:7px 16px;border-radius:var(--radius-sm);border:1px solid var(--accent);background:var(--accent-soft);color:var(--accent);font-family:var(--font);font-size:12px;font-weight:600;cursor:pointer">▶ Simulate Route</button>
+        </div>
+      </div>
+
+      <!-- Live Map using Leaflet + OpenStreetMap (no API key needed) -->
+      <div class="map-card" style="margin-bottom:20px">
+        <div class="map-header">
+          <div>
+            <div class="card-title">Live GPS Tracking</div>
+            <div style="font-size:13px;color:var(--text2);margin-top:3px">
+              Last GPS fix: <span id="last-update" style="font-family:var(--mono)">--:--:--</span>
+              &nbsp;·&nbsp;
+              <span id="gps-addr">Chanakya University, Devanahalli</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:10px;align-items:center">
+            <span class="card-badge badge-ok" id="geo-status-badge">Inside Geofence</span>
+            <span class="card-badge" style="background:var(--accent2-soft);color:var(--accent2)">GPS Active</span>
+          </div>
+        </div>
+        <!-- Leaflet map container -->
+        <div id="leaflet-map" style="height:420px;width:100%;z-index:1"></div>
+        <div class="map-pill-row" style="bottom:16px;left:16px;z-index:999;position:absolute">
+          <div class="map-pill"><span class="dot" style="background:var(--accent)"></span>Live vehicle</div>
+          <div class="map-pill"><span class="dot" style="background:var(--accent);;opacity:.4"></span>Geofence</div>
+          <div class="map-pill" id="geo-pill" style="background:var(--accent-soft);color:var(--accent)"><span class="dot" style="background:var(--accent)"></span>Geofence OK</div>
+        </div>
+      </div>
+
+      <!-- Bottom Row -->
+      <div class="cards-grid-2" style="margin-bottom:0">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Nearest EV Charging Stations</span></div>
+          <div class="charging-list">
+            <div class="cs-item"><span class="cs-dot cs-avail"></span><span class="cs-name">GLIDA BLR Airport Hub (Statiq)</span><span class="cs-dist">0.3 km</span><span class="cs-type">60kW DC</span></div>
+            <div class="cs-item"><span class="cs-dot cs-avail"></span><span class="cs-name">Jio-bp EV Hub, Devanahalli</span><span class="cs-dist">1.5 km</span><span class="cs-type">360kW DC</span></div>
+            <div class="cs-item"><span class="cs-dot cs-busy"></span><span class="cs-name">BESCOM Devanahalli Town</span><span class="cs-dist">3.6 km</span><span class="cs-type">22kW AC</span></div>
+            <div class="cs-item"><span class="cs-dot cs-avail"></span><span class="cs-name">Yelahanka BESCOM Charger</span><span class="cs-dist">11.2 km</span><span class="cs-type">50kW DC</span></div>
+            <div class="cs-item"><span class="cs-dot cs-avail"></span><span class="cs-name">MVIT Road EV Station</span><span class="cs-dist">12.4 km</span><span class="cs-type">7.2kW AC</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Geofence Settings</span><span class="card-badge badge-ok" id="geo-settings-badge">Active</span></div>
+          <div style="display:flex;flex-direction:column;gap:14px;margin-top:6px">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px">
+                <span style="color:var(--text2)">Radius</span>
+                <span style="font-family:var(--mono);font-weight:600" id="geo-radius-display">10.0 km</span>
+              </div>
+              <input type="range" min="1" max="50" value="10" style="width:100%" id="geo-slider" oninput="updateGeofenceSlider(this.value)"/>
+            </div>
+            <div style="font-size:13px;display:flex;flex-direction:column;gap:8px">
+              <div class="veh-row"><span>Center (HQ)</span><strong>13.1986, 77.7066</strong></div>
+              <div class="veh-row"><span>Alert mode</span><strong style="color:var(--accent)">On exit</strong></div>
+              <div class="veh-row"><span>Distance to boundary</span><strong id="fence-dist">10.0 km</strong></div>
+              <div class="veh-row"><span>Last breach</span><strong style="color:var(--text3)">None</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== DRIVER ========== -->
+    <section class="section" id="sec-driver">
+      <div class="sec-title">Driver Analysis</div>
+      <div class="cards-grid">
+        <div class="card">
+          <div class="card-header"><span class="card-title">Efficiency Score</span></div>
+          <div class="score-ring-wrap">
+            <div class="score-ring">
+              <svg width="100" height="100" viewBox="0 0 100 100">
+                <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface3)" stroke-width="10"/>
+                <circle cx="50" cy="50" r="40" fill="none" stroke="var(--surface3)" stroke-width="10" stroke-dasharray="0 251" stroke-linecap="round"/>
+              </svg>
+              <div class="score-ring-label"><span class="score-ring-val" style="color:var(--text3)">—</span><span class="score-ring-sub">/ 100</span></div>
+            </div>
+            <div>
+              <div style="font-size:15px;font-weight:600;margin-bottom:4px">—</div>
+              <div style="font-size:12px;color:var(--text3)">Driver ID: —</div>
+              <div style="margin-top:10px"><span class="card-badge" style="background:var(--surface3);color:var(--text3)">No Data</span></div>
+            </div>
+          </div>
+          <div class="driver-stats">
+            <div class="dstat"><div class="dstat-label">Trips Today</div><div class="dstat-val" style="color:var(--text3)">—</div></div>
+            <div class="dstat"><div class="dstat-label">Distance</div><div class="dstat-val" style="color:var(--text3)">—</div></div>
+            <div class="dstat"><div class="dstat-label">Avg Speed</div><div class="dstat-val" style="color:var(--text3)">—</div></div>
+            <div class="dstat"><div class="dstat-label">Energy/km</div><div class="dstat-val" style="color:var(--text3)">—</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Driving Behaviour</span></div>
+          <div style="display:flex;flex-direction:column;gap:14px;margin-top:4px">
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Smooth Acceleration</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-green" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Braking Efficiency</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-blue" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Speed Compliance</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-green" style="width:0%"></div></div>
+            </div>
+            <div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--text2)">Harsh Events</span><span style="font-family:var(--mono);font-weight:600;color:var(--text3)">—</span></div>
+              <div class="gauge-bar"><div class="gauge-fill gauge-fill-orange" style="width:0%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><span class="card-title">Maintenance Status</span></div>
+          <div style="display:flex;flex-direction:column;gap:10px;margin-top:6px">
+            <div class="cs-item" style="background:var(--surface2);border-radius:var(--radius-sm)"><span style="font-size:14px;color:var(--text3)">—</span><span class="cs-name" style="font-size:13px">Tire Pressure</span><span class="card-badge" style="background:var(--surface3);color:var(--text3)">—</span></div>
+            <div class="cs-item" style="background:var(--surface2);border-radius:var(--radius-sm)"><span style="font-size:14px;color:var(--text3)">—</span><span class="cs-name" style="font-size:13px">Brake Pads</span><span class="card-badge" style="background:var(--surface3);color:var(--text3)">—</span></div>
+            <div class="cs-item" style="background:var(--surface2);border-radius:var(--radius-sm)"><span style="font-size:14px;color:var(--text3)">—</span><span class="cs-name" style="font-size:13px">Service Due</span><span class="card-badge" style="background:var(--surface3);color:var(--text3)">—</span></div>
+            <div class="cs-item" style="background:var(--surface2);border-radius:var(--radius-sm)"><span style="font-size:14px;color:var(--text3)">—</span><span class="cs-name" style="font-size:13px">Software Version</span><span class="card-badge" style="background:var(--surface3);color:var(--text3)">—</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:0">
+        <div class="card-header"><span class="card-title">Weekly Battery Usage Pattern</span></div>
+        <div style="height:160px"><canvas id="chart-weekly"></canvas></div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="script.js" defer></script>
+</body>
+</html>
